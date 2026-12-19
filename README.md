@@ -1,7 +1,13 @@
 # errata
 
-errata is a planned local knowledge base for documents and notes. The project is
-in early development and has nothing to run yet.
+errata is a local knowledge base for documents and notes. The vault layout can
+be created with `errata init`.
+
+## initialize vaults
+
+Run `uv run errata init [directory]` to create `library/`, `private/`, and
+`sources/` under the chosen directory. The directory defaults to the current
+working directory. Each vault contains a Markdown starter file in `templates/`.
 
 ## goals
 
