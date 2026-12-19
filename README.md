@@ -26,3 +26,14 @@ in early development and has nothing to run yet.
 
 The [requirements specification](docs/requirements/srs.md) defines user stories,
 acceptance criteria, measurable targets, and scope exclusions for these stages.
+
+## development checks
+
+install uv and run these from the repository root:
+
+```sh
+uv run ruff check
+uv run ruff format --check
+uv run pyright
+uv run pytest
+```
