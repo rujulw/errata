@@ -117,3 +117,79 @@ Acceptance criteria:
 - An answer cites only passages returned for that query.
 - Each citation resolves to a source path and passage location recorded by ingestion.
 - When retrieval returns no passages, the response states that the available sources do not answer the question.
+
+## memory
+
+### US-MEM-01: save a claim with its source
+
+A user can save a claim for later recall from a passage in either vault.
+
+Acceptance criteria:
+
+- A saved claim records its text, vault, source path, and available page, slide, or heading location.
+- The claim can be traced to the passage that supports it.
+- Saving the same claim from the same passage again does not create a duplicate active claim.
+
+### US-MEM-02: correct an outdated claim
+
+A user can replace an outdated claim with a correction supported by newer evidence.
+
+Acceptance criteria:
+
+- The correction links to the earlier claim and records its own supporting passage.
+- The earlier claim and its source remain available in the correction history.
+- A current-memory query returns the correction without presenting the earlier claim as current.
+
+### US-MEM-03: recall current claims with evidence
+
+A user can recall saved claims relevant to a question and inspect their evidence.
+
+Acceptance criteria:
+
+- Recall returns current claims with their source paths, vault names, and available passage locations.
+- Recall respects the same vault access policy as retrieval.
+- A query with no matching current claims returns an empty result set.
+
+## privacy
+
+### US-PRV-01: restrict access to the private vault
+
+A user can control which local callers may access the `private` vault through errata.
+
+Acceptance criteria:
+
+- A caller without an explicit `private` grant cannot retrieve or answer from private passages, or read or change claims sourced from them.
+- Omitting a vault selection does not grant access to `private` content.
+- Access checks run in the application for every entry point, including MCP tools, regardless of caller-supplied filters.
+
+### US-PRV-02: keep personal content on the machine
+
+A user can index and query personal notes without sending their content to an external service.
+
+Acceptance criteria:
+
+- Parsing, embedding, indexing, retrieval, and memory operations on `private` content use local components.
+- These operations make no outbound request containing private note text, passages, or embeddings.
+- A local MCP response containing private content requires the caller's explicit `private` grant.
+
+## mcp access
+
+### US-MCP-01: search and answer through MCP
+
+A user can use a local MCP client to search the vaults and ask questions about their contents.
+
+Acceptance criteria:
+
+- The MCP server exposes discoverable search and question-answering tools through the official MCP Python SDK.
+- Search and answers use the same retrieval results, citations, and vault access checks as other entry points.
+- A denied vault request returns an error without private passage text or source paths.
+
+### US-MCP-02: manage memory through MCP
+
+A user can save, correct, and recall claims through a local MCP client.
+
+Acceptance criteria:
+
+- MCP tools expose claim saving, correction, and recall with source references in their responses.
+- A correction made through MCP has the same current-claim and history behavior as a correction made outside MCP.
+- MCP memory tools apply the same vault access checks to both the claim and its supporting passage.
