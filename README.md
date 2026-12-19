@@ -1,9 +1,35 @@
 # errata
 
-a local knowledge base over your documents and notes. answers cite their
-sources, and outdated claims get corrected instead of overwritten.
+errata is a planned local knowledge base for documents and notes. The project is
+in early development and has nothing to run yet.
 
-early development. install uv and run the workspace checks from the repository root:
+## goals
+
+- Keep original documents and personal notes on the machine.
+- Find relevant passages and answer questions with citations to their sources.
+- Preserve the evidence and history behind corrections to outdated claims.
+- Rebuild search indexes from source files and Markdown vaults.
+
+## four stages
+
+1. Vaults: keep original documents in `sources/`, searchable document Markdown in
+   `library`, and personal Markdown notes in `private`. The two vaults have separate
+   access rules.
+2. Ingestion: detect document changes, extract text, and index passages with source
+   paths and available page, slide, or heading locations. Original files remain
+   unchanged.
+3. Retrieval: combine term and meaning search to find passages. Questions receive
+   answers with citations to the retrieved evidence. Local MCP clients use the same
+   search and vault access rules.
+4. Memory: save claims with their supporting passages and record corrections without
+   erasing earlier claims. Recall returns current claims with their sources.
+
+The [requirements specification](docs/requirements/srs.md) defines user stories,
+acceptance criteria, measurable targets, and scope exclusions for these stages.
+
+## development checks
+
+install uv and run these from the repository root:
 
 ```sh
 uv run ruff check
