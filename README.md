@@ -9,6 +9,11 @@ Run `uv run errata init [directory]` to create `library/`, `private/`, and
 `sources/` under the chosen directory. The directory defaults to the current
 working directory. Each vault contains a Markdown starter file in `templates/`.
 
+Run `uv run errata add file.pdf [directory]` to store an original under the
+chosen directory's `sources/` tree. The stored path uses the file's SHA-256
+digest and lowercase extension. Stored files are read-only; adding the same
+bytes and extension again returns the existing path.
+
 ## goals
 
 - Keep original documents and personal notes on the machine.
