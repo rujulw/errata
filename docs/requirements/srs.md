@@ -193,3 +193,33 @@ Acceptance criteria:
 - MCP tools expose claim saving, correction, and recall with source references in their responses.
 - A correction made through MCP has the same current-claim and history behavior as a correction made outside MCP.
 - MCP memory tools apply the same vault access checks to both the claim and its supporting passage.
+
+## non-functional requirements
+
+### NFR-01: private content stays local
+
+Parsing, embedding, indexing, retrieval, and memory operations on the `private` vault make zero outbound requests to non-loopback addresses. Private note bytes, extracted passages, embeddings, and source paths remain on the machine during these operations. The MCP server accepts local connections only.
+
+Verification: run each operation against synthetic private notes while recording outbound connections and requests. The count of non-loopback requests is zero. A request from a caller without a `private` grant returns no private text, embedding, or path.
+
+### NFR-02: indexes can be rebuilt from sources
+
+Deleting the generated SQLite and Qdrant indexes and reindexing the same `sources/` originals and vault Markdown files with the same configuration restores all indexed source records and passages. No generated index is required as input to the rebuild.
+
+Verification: record the source paths, vault names, passage texts, and available locations after indexing synthetic fixtures. Delete the generated indexes, rebuild them, and compare those fields as sets. The sets are equal, and every fixture passage is searchable again. Source file hashes are unchanged.
+
+### NFR-03: retrieval recall at five
+
+Recall@5 is at least 0.80 on a frozen synthetic evaluation set of at least 40 queries, with at least 20 exact-term queries and 20 paraphrase queries. Each query names one expected passage before search results are inspected. A hit occurs when that passage appears among the first five ranked passages; recall@5 is the number of hits divided by the number of queries. Each query type also has recall@5 of at least 0.70.
+
+The 0.80 floor requires at least 32 hits in a 40-query set. Five results are enough to inspect without burying a relevant passage in a long list. The floor permits up to eight misses in the initial local hybrid search while requiring both exact-term and paraphrase retrieval to work. The per-type floor prevents one retrieval path from carrying the overall score alone. Record the evaluation set version, embedding model, index settings, and per-type scores with each run.
+
+### NFR-04: query latency
+
+The p95 latency of a warm search request returning up to five passages is at most 2 seconds on a machine with at least 8 logical CPU cores and 16 GiB RAM, with no GPU required. The benchmark uses a local index of at least 1,000 synthetic passages, a loaded embedding model, and local Qdrant. Run 100 sequential searches by cycling through the frozen evaluation queries. Query latency runs from receipt of the search request through delivery of ranked passages; it excludes startup, ingestion, and answer generation. Sort the 100 durations and use the 95th value as p95. Record the machine, corpus size, model, and durations with the result.
+
+## out of scope
+
+- Cloud synchronization of originals, vaults, indexes, or memory.
+- Multi-user accounts, shared vaults, and remote access.
+- A mobile application.
