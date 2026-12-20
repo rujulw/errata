@@ -3,8 +3,8 @@
 import argparse
 from pathlib import Path
 
+from errata.ingest import ingest_file
 from errata.init import initialize
-from errata.sources import store_original
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -22,5 +22,6 @@ def main(argv: list[str] | None = None) -> None:
         initialize(args.directory)
         print(f"Initialized errata at {args.directory.resolve()}")
     elif args.command == "add":
-        stored = store_original(args.file, args.directory / "sources")
-        print(stored.resolve())
+        result = ingest_file(args.file, args.directory)
+        if result.stored_path is not None:
+            print(result.stored_path.resolve())
