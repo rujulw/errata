@@ -2,12 +2,32 @@
 
 from pathlib import Path
 
-_DOCUMENT_TEMPLATE = """# Document title
+# Templates carry valid frontmatter so a copied note passes validation once its
+# placeholder id is replaced.
+_DOCUMENT_TEMPLATE = """---
+id: 00000000-0000-0000-0000-000000000000
+vault: library
+sensitivity: library
+sources: []
+status: capture
+supersedes: []
+---
+
+# Document title
 
 Source: [source path]
 
 """
-_NOTE_TEMPLATE = """# Note title
+_NOTE_TEMPLATE = """---
+id: 00000000-0000-0000-0000-000000000000
+vault: private
+sensitivity: private
+sources: []
+status: capture
+supersedes: []
+---
+
+# Note title
 
 """
 
@@ -20,6 +40,8 @@ def initialize(root: Path) -> None:
 
     for directory in (library, private, sources):
         directory.mkdir(parents=True, exist_ok=True)
+    # Other accounts on the machine should not be able to list or read private notes.
+    private.chmod(0o700)
 
     for vault, name, content in (
         (library, "document.md", _DOCUMENT_TEMPLATE),
