@@ -24,6 +24,28 @@ chosen directory's `sources/` tree. The stored path uses the file's SHA-256
 digest and lowercase extension. Stored files are read-only; adding the same
 bytes and extension again returns the existing path.
 
+## ingest documents
+
+Create a data directory and an editable folder for documents:
+
+```sh
+uv run errata init ./errata-data
+mkdir -p ./errata-data/incoming
+uv run errata watch ./errata-data --folder incoming
+```
+
+Place PDF, DOCX, PPTX, Markdown, or plain text files in `incoming/`. The watcher
+scans existing files at startup, then checks for changes every second. It
+prints the source path and changed and retired chunk counts after each update.
+Edits update changed chunks in `index/metadata.sqlite3`; removing a file retires
+its chunks. A file that cannot be parsed logs an error, and the watcher keeps
+running. Press Ctrl-C to stop it.
+
+Repeat `--folder` to watch more directories. Without `--folder`, the command
+watches `sources/` under the data directory. `errata add` stores read-only
+originals there; add a new version from an editable file instead of changing a
+stored original.
+
 ## goals
 
 - Keep original documents and personal notes on the machine.
