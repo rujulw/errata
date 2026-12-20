@@ -1,6 +1,8 @@
 """Tests for content hashing and the first ingest decision."""
 
 import hashlib
+import os
+import shutil
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -31,6 +33,62 @@ def test_ingest_skips_an_unchanged_file_before_storing_again(
     assert second.status == "duplicate"
     assert second.doc_hash == first.doc_hash
     assert second.stored_path == first.stored_path
+
+
+def test_ingest_skips_a_renamed_copy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = tmp_path / "document.txt"
+    source.write_bytes(b"synthetic document")
+    first = ingest.ingest_file(source, tmp_path)
+    assert first.stored_path is not None
+
+    database = tmp_path / "index" / "metadata.sqlite3"
+    with sqlite3.connect(database) as connection:
+        original_rows = connection.execute("SELECT * FROM documents").fetchall()
+    assert len(original_rows) == 1
+
+    renamed_copy = tmp_path / "renamed.txt"
+    shutil.copyfile(source, renamed_copy)
+
+    def fail_if_stored_again(_source: Path, _sources: Path) -> Path:
+        raise AssertionError("renamed duplicate must not call store_original")
+
+    monkeypatch.setattr(ingest, "store_original", fail_if_stored_again)
+    assert ingest.ingest_file(renamed_copy, tmp_path) == ingest.IngestResult(
+        "duplicate", first.doc_hash, first.stored_path
+    )
+    assert list((tmp_path / "sources").rglob("*.txt")) == [first.stored_path]
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT * FROM documents").fetchall() == original_rows
+
+
+def test_ingest_skips_an_identical_atomic_resave(tmp_path: Path) -> None:
+    source = tmp_path / "document.txt"
+    contents = b"synthetic document"
+    source.write_bytes(contents)
+    first = ingest.ingest_file(source, tmp_path)
+    assert first.stored_path is not None
+
+    database = tmp_path / "index" / "metadata.sqlite3"
+    with sqlite3.connect(database) as connection:
+        original_rows = connection.execute("SELECT * FROM documents").fetchall()
+    assert len(original_rows) == 1
+
+    previous_mtime = source.stat().st_mtime_ns
+    replacement = tmp_path / "replacement.tmp"
+    replacement.write_bytes(contents)
+    replacement.replace(source)
+    later_mtime = previous_mtime + 1_000_000_000
+    os.utime(source, ns=(later_mtime, later_mtime))
+    assert source.stat().st_mtime_ns != previous_mtime
+
+    assert ingest.ingest_file(source, tmp_path) == ingest.IngestResult(
+        "duplicate", first.doc_hash, first.stored_path
+    )
+    assert list((tmp_path / "sources").rglob("*.txt")) == [first.stored_path]
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT * FROM documents").fetchall() == original_rows
 
 
 @pytest.mark.parametrize("vault", ["library", "private"])
