@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from errata.metadata import document_path, record_document
 from errata.sources import store_original
 
 
@@ -56,16 +57,27 @@ def _stored_by_hash(sources: Path, doc_hash: str) -> Path | None:
 
 def ingest_file(path: Path, root: Path) -> IngestResult:
     """Store a new original, or return its existing content-addressed path."""
+    root = root.resolve()
     if _is_vault_template(path, root):
         return IngestResult("template", None, None)
 
     doc_hash = hash_file(path)
     sources = root / "sources"
+    recorded = document_path(root, doc_hash)
+    if recorded is not None:
+        if not recorded.is_file() or hash_file(recorded) != doc_hash:
+            raise FileNotFoundError(
+                f"recorded original is missing or changed: {recorded}"
+            )
+        return IngestResult("duplicate", doc_hash, recorded)
+
     existing = _stored_by_hash(sources, doc_hash)
     if existing is not None:
+        record_document(root, doc_hash, existing)
         return IngestResult("duplicate", doc_hash, existing)
 
     stored = store_original(path, sources)
     if stored.name[:64] != doc_hash:
         raise OSError(f"source changed during ingestion: {path}")
+    record_document(root, doc_hash, stored)
     return IngestResult("stored", doc_hash, stored)

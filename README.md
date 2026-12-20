@@ -13,16 +13,19 @@ be created with `errata init`.
 
 ## initialize vaults
 
-Run `uv run errata init [directory]` to create `library/`, `private/`, and
-`sources/` under the chosen directory. The directory defaults to the current
-working directory. Each vault contains a Markdown starter file in `templates/`
-with frontmatter that passes note validation; replace the placeholder `id` with
-a new UUID when copying it. `private/` is created owner-only (`0700`).
+Run `uv run errata --home directory init` to create `library/`, `private/`, and
+`sources/` under the chosen directory. `--home` overrides `ERRATA_HOME`; without
+either setting, the current working directory is used. Each vault contains a
+Markdown starter file in `templates/` with frontmatter that passes note
+validation; replace the placeholder `id` with a new UUID when copying it.
+`private/` is created owner-only (`0700`).
 
-Run `uv run errata add file.pdf [directory]` to store an original under the
+Run `uv run errata --home directory add file.pdf` to store an original under the
 chosen directory's `sources/` tree. The stored path uses the file's SHA-256
 digest and lowercase extension. Stored files are read-only; adding the same
-bytes and extension again returns the existing path.
+bytes and extension again returns the existing path. Document hash, stored
+path, file type, byte size, and ingest time are recorded in
+`index/metadata.sqlite3` under the same directory.
 
 ## goals
 
