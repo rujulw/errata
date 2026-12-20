@@ -1,5 +1,13 @@
 # errata
 
+[![ci](https://img.shields.io/github/actions/workflow/status/rujulw/errata/ci.yml?branch=development&label=ci)](https://github.com/rujulw/errata/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/rujulw/errata?label=release&color=informational)](https://github.com/rujulw/errata/releases)
+[![python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/release/python-3120/)
+[![license](https://img.shields.io/github/license/rujulw/errata)](LICENSE)
+[![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
+[![ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![pyright](https://img.shields.io/badge/types-pyright%20strict-2C6BB0)](https://github.com/microsoft/pyright)
+
 errata is a local knowledge base for documents and notes. The vault layout can
 be created with `errata init`.
 
