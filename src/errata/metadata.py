@@ -2,6 +2,7 @@
 
 import mimetypes
 import sqlite3
+from collections.abc import Sequence
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
@@ -47,5 +48,38 @@ def record_document(root: Path, doc_hash: str, stored: Path) -> None:
                     file_type,
                     stored.stat().st_size,
                     datetime.now(UTC).isoformat(),
+                ),
+            )
+
+
+def replace_document_chunks(
+    root: Path, doc_hash: str, chunks: Sequence[tuple[int, int, str]]
+) -> None:
+    """Replace a document's layout chunks in one transaction."""
+    database = root / "index" / "metadata.sqlite3"
+    with closing(sqlite3.connect(database)) as connection:
+        connection.execute("PRAGMA foreign_keys = ON")
+        with connection:
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS chunks (
+                    document_hash TEXT NOT NULL
+                        REFERENCES documents(hash) ON DELETE CASCADE,
+                    page_no INTEGER NOT NULL CHECK (page_no > 0),
+                    position INTEGER NOT NULL CHECK (position >= 0),
+                    markdown TEXT NOT NULL CHECK (length(markdown) > 0),
+                    PRIMARY KEY (document_hash, page_no, position)
+                )"""
+            )
+            # Paths can change after ingestion. The immutable document hash keeps
+            # every chunk tied to the original recorded in documents.
+            connection.execute(
+                "DELETE FROM chunks WHERE document_hash = ?", (doc_hash,)
+            )
+            connection.executemany(
+                """INSERT INTO chunks (document_hash, page_no, position, markdown)
+                VALUES (?, ?, ?, ?)""",
+                (
+                    (doc_hash, page_no, position, markdown)
+                    for page_no, position, markdown in chunks
                 ),
             )
