@@ -1,10 +1,13 @@
 """Command-line entry point for errata."""
 
 import argparse
+import logging
 import queue
 import threading
 from pathlib import Path
 
+from errata.extraction import extract_chunks
+from errata.incremental import ChunkIndex
 from errata.init import initialize
 from errata.sources import store_original
 from errata.watcher import FolderWatcher
@@ -40,6 +43,7 @@ def main(argv: list[str] | None = None) -> None:
             else [root / "sources"]
         )
         watcher = FolderWatcher(folders, interval=args.interval)
+        index = ChunkIndex(root / "index" / "metadata.sqlite3")
         stop = threading.Event()
         worker = threading.Thread(target=watcher.run, args=(stop,), daemon=True)
         worker.start()
@@ -49,7 +53,24 @@ def main(argv: list[str] | None = None) -> None:
                     change = watcher.changes.get(timeout=0.2)
                 except queue.Empty:
                     continue
-                print(f"{change.kind}\t{change.path}", flush=True)
+                try:
+                    chunks = (
+                        extract_chunks(change.path)
+                        if change.kind != "deleted"
+                        else None
+                    )
+                    result = index.apply_change(change, chunks)
+                except Exception:
+                    logging.exception("cannot ingest source: %s", change.path)
+                    continue
+                print(
+                    f"{change.kind}\t{change.path}\t"
+                    f"{len(result.changed)} changed\t{len(result.retired)} retired",
+                    flush=True,
+                )
         except KeyboardInterrupt:
+            pass
+        finally:
             stop.set()
             worker.join()
+            index.close()
