@@ -2,11 +2,16 @@
 
 import hashlib
 import logging
+import re
 import sqlite3
 from contextlib import closing
+from functools import partial
 from pathlib import Path
 
 import pytest
+from docling.datamodel.base_models import InputFormat
+from docling.datamodel.pipeline_options import NativePdfPipelineOptions
+from docling.document_converter import DocumentConverter, NativePdfFormatOption
 from docling_core.types.doc.base import BoundingBox, Size
 from docling_core.types.doc.common.reference import ProvenanceItem
 from docling_core.types.doc.document import DoclingDocument
@@ -15,6 +20,8 @@ from docling_core.types.doc.labels import DocItemLabel, GroupLabel
 from errata import parse
 from errata.ingest import ingest_file
 from errata.note_schema import validate_note
+
+_FIXTURES = Path(__file__).parent / "fixtures" / "parse"
 
 
 def _two_page_document() -> DoclingDocument:
@@ -187,3 +194,81 @@ def test_parse_requires_recorded_and_unchanged_original(tmp_path: Path) -> None:
     ingested.stored_path.write_bytes(b"changed bytes")
     with pytest.raises(ValueError, match="hash changed"):
         parse.parse_document(ingested.doc_hash, tmp_path, incoming.name)
+
+
+@pytest.mark.parametrize(
+    ("filename", "page_numbers", "heading"),
+    [
+        ("sample-pages.pdf", [1, 2], "Page"),
+        ("sample-results.pptx", [1, 2], "Slide"),
+        ("field-summary.docx", [1], "Page"),
+    ],
+)
+def test_parse_real_documents_keep_page_anchors_and_content(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    filename: str,
+    page_numbers: list[int],
+    heading: str,
+) -> None:
+    fixture = _FIXTURES / filename
+    ingested = ingest_file(fixture, tmp_path)
+    assert ingested.doc_hash is not None
+
+    if fixture.suffix == ".pdf":
+        # The native PDF pipeline reads embedded text without downloading layout
+        # weights. This fixture tests page provenance in an offline test run.
+        monkeypatch.setattr(
+            parse,
+            "DocumentConverter",
+            partial(
+                DocumentConverter,
+                format_options={
+                    InputFormat.PDF: NativePdfFormatOption(
+                        pipeline_options=NativePdfPipelineOptions()
+                    )
+                },
+            ),
+        )
+
+    note = parse.parse_document(ingested.doc_hash, tmp_path, filename)
+    assert note is not None
+    markdown = note.read_text(encoding="utf-8")
+    for page_no in page_numbers:
+        assert f"## {heading} {page_no}\n" in markdown
+    assert len(list((tmp_path / "library").glob("*.md"))) == 1
+
+    with closing(sqlite3.connect(tmp_path / "index" / "metadata.sqlite3")) as db:
+        rows = db.execute(
+            """SELECT document_hash, page_no, position, markdown FROM chunks
+            ORDER BY page_no, position"""
+        ).fetchall()
+        assert db.execute("SELECT hash FROM documents").fetchall() == [
+            (ingested.doc_hash,)
+        ]
+
+    assert rows
+    assert all(row[0] == ingested.doc_hash for row in rows)
+    assert sorted({row[1] for row in rows}) == page_numbers
+    for page_no in page_numbers:
+        assert [row[2] for row in rows if row[1] == page_no] == list(
+            range(sum(row[1] == page_no for row in rows))
+        )
+
+    if fixture.suffix == ".pdf":
+        assert "Synthetic page one" in markdown.split("## Page 2")[0]
+        second_page = markdown.split("## Page 2")[1]
+        assert "Synthetic page two" in second_page
+        assert "Sample Count\n\nAlpha 12\n\nBeta 7" in second_page
+    elif fixture.suffix == ".pptx":
+        assert "Sample overview" in markdown.split("## Slide 2")[0]
+        assert "Sample results" in markdown.split("## Slide 2")[1]
+
+    if fixture.suffix != ".pdf":
+        table_chunks = [row[3] for row in rows if "| Sample" in row[3]]
+        assert len(table_chunks) == 1
+        assert re.search(r"\| Alpha\s+\|\s+12 \|", table_chunks[0])
+        assert re.search(r"\| Beta\s+\|\s+7 \|", table_chunks[0])
+        assert table_chunks[0] in markdown
+    assert any("total = alpha + beta = 19" in row[3] for row in rows)
+    assert "total = alpha + beta = 19" in markdown
