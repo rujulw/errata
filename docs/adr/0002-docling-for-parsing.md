@@ -15,6 +15,11 @@ and cited while `sources/` retains the original files.
 Use Docling locally to parse supported imported document formats and export
 their text as Markdown into `library`. Keep the source path and available page
 or section locations so citations can identify the imported document.
+Write one library note per Docling layout block. A block retains its table or
+formula Markdown and its first page or slide provenance. Fixed token windows
+can cut through those structures and join content from different pages. The
+resulting passage lacks one reliable page anchor. DOCX blocks without page
+provenance use a null page.
 Index existing Markdown notes from the vault without converting them again.
 
 ## alternatives considered

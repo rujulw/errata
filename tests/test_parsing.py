@@ -20,13 +20,15 @@ def test_add_converts_docx_to_valid_library_markdown(tmp_path: Path) -> None:
     main(["add", str(source), str(tmp_path)])
 
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
-    note = tmp_path / "library" / f"{digest}.docx.md"
-    content = note.read_text(encoding="utf-8")
-    assert "# Synthetic heading" in content
-    assert "A known phrase for conversion." in content
-    frontmatter = validate_note(note, tmp_path)
-    assert frontmatter.sources[0].doc_hash == digest
-    assert frontmatter.sources[0].page is None
+    notes = sorted((tmp_path / "library").glob("*.md"))
+    assert len(notes) == 2
+    contents = [note.read_text(encoding="utf-8") for note in notes]
+    assert "# Synthetic heading" in contents[0]
+    assert "A known phrase for conversion." in contents[1]
+    for note in notes:
+        frontmatter = validate_note(note, tmp_path)
+        assert frontmatter.sources[0].doc_hash == digest
+        assert frontmatter.sources[0].page is None
 
 
 def test_add_logs_and_skips_unsupported_conversion(
