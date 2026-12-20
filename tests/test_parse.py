@@ -2,13 +2,15 @@
 
 import hashlib
 import logging
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import pytest
 from docling_core.types.doc.base import BoundingBox, Size
 from docling_core.types.doc.common.reference import ProvenanceItem
 from docling_core.types.doc.document import DoclingDocument
-from docling_core.types.doc.labels import DocItemLabel
+from docling_core.types.doc.labels import DocItemLabel, GroupLabel
 
 from errata import parse
 from errata.ingest import ingest_file
@@ -60,6 +62,73 @@ def test_parse_uses_recorded_hash_and_writes_one_page_anchored_note(
     assert len(frontmatter.sources) == 1
     assert frontmatter.sources[0].doc_hash == ingested.doc_hash
     assert frontmatter.sources[0].page is None
+    database = tmp_path / "index" / "metadata.sqlite3"
+    with closing(sqlite3.connect(database)) as connection:
+        rows = connection.execute(
+            """SELECT document_hash, page_no, position, markdown FROM chunks
+            ORDER BY page_no, position"""
+        ).fetchall()
+        assert rows == [
+            (ingested.doc_hash, 1, 0, "Text from page 1"),
+            (ingested.doc_hash, 2, 0, "Text from page 2"),
+        ]
+        foreign_key = connection.execute("PRAGMA foreign_key_list(chunks)").fetchone()
+        assert foreign_key is not None
+        assert foreign_key[2:5] == (
+            "documents",
+            "document_hash",
+            "hash",
+        )
+
+
+def test_parse_chunks_follow_layout_order_and_replace_prior_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    incoming = tmp_path / "grouped.pdf"
+    incoming.write_bytes(b"synthetic grouped document")
+    ingested = ingest_file(incoming, tmp_path)
+    assert ingested.doc_hash is not None
+    document = _two_page_document()
+    section = document.add_group(label=GroupLabel.SECTION)
+    document.add_text(
+        label=DocItemLabel.PARAGRAPH,
+        text="Second block on page 2",
+        prov=ProvenanceItem(
+            page_no=2,
+            bbox=BoundingBox(l=0, t=20, r=50, b=30),
+            charspan=(0, 22),
+        ),
+        parent=section,
+    )
+
+    def convert_grouped(_path: Path) -> DoclingDocument:
+        return document
+
+    monkeypatch.setattr(parse, "_convert", convert_grouped)
+
+    parse.parse_document(ingested.doc_hash, tmp_path, incoming.name)
+    database = tmp_path / "index" / "metadata.sqlite3"
+    with closing(sqlite3.connect(database)) as connection:
+        rows = connection.execute(
+            "SELECT page_no, position, markdown FROM chunks ORDER BY page_no, position"
+        ).fetchall()
+    assert rows == [
+        (1, 0, "Text from page 1"),
+        (2, 0, "Text from page 2"),
+        (2, 1, "Second block on page 2"),
+    ]
+
+    def convert_ungrouped(_path: Path) -> DoclingDocument:
+        return _two_page_document()
+
+    monkeypatch.setattr(parse, "_convert", convert_ungrouped)
+    parse.parse_document(ingested.doc_hash, tmp_path, incoming.name)
+    with closing(sqlite3.connect(database)) as connection:
+        rows = connection.execute(
+            "SELECT page_no, position, markdown FROM chunks ORDER BY page_no, position"
+        ).fetchall()
+    assert rows == [(1, 0, "Text from page 1"), (2, 0, "Text from page 2")]
+    assert len(list((tmp_path / "library").glob("*.md"))) == 1
 
 
 def test_parse_skips_unsupported_stored_file(
@@ -97,6 +166,11 @@ def test_parse_keeps_unanchored_docx_text(
 
     assert note is not None
     assert "## Page 1\n\nUnanchored text" in note.read_text(encoding="utf-8")
+    database = tmp_path / "index" / "metadata.sqlite3"
+    with closing(sqlite3.connect(database)) as connection:
+        assert connection.execute(
+            "SELECT page_no, position, markdown FROM chunks"
+        ).fetchall() == [(1, 0, "Unanchored text")]
 
 
 def test_parse_requires_recorded_and_unchanged_original(tmp_path: Path) -> None:
