@@ -22,7 +22,10 @@ a new UUID when copying it. `private/` is created owner-only (`0700`).
 Run `uv run errata add file.pdf [directory]` to store an original under the
 chosen directory's `sources/` tree. The stored path uses the file's SHA-256
 digest and lowercase extension. Stored files are read-only; adding the same
-bytes and extension again returns the existing path.
+bytes and extension again returns the existing path. PDF, PPTX, and DOCX
+originals are converted with Docling to Markdown in `library/`. Unsupported
+formats are logged and skipped during conversion. The original remains in
+`sources/` if conversion fails.
 
 ## goals
 

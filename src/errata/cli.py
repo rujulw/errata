@@ -22,5 +22,8 @@ def main(argv: list[str] | None = None) -> None:
         initialize(args.directory)
         print(f"Initialized errata at {args.directory.resolve()}")
     elif args.command == "add":
+        from errata.parsing import write_library_markdown
+
         stored = store_original(args.file, args.directory / "sources")
+        write_library_markdown(stored, args.directory)
         print(stored.resolve())
